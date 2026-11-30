@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROOF · Project Scheduler Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --paper: #F9F8F6;
+      --surface: #FFFFFF;
+      --surface-muted: #F3F2EE;
+      --hairline: #E5E4DF;
+      --ink: #161618;
+      --ink-2: #52525B;
+      --ink-3: #71717A;
+      --accent: #1E3A5F;
+      --accent-hover: #152B47;
+      --accent-tint: #EFF4FA;
+      --accent-border: #C5D7EA;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+    .font-serif-editorial { font-family: 'Instrument Serif', Georgia, serif; }
+    .font-mono-tech { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .panel { background: var(--surface); border: 1px solid var(--hairline); }
+    .btn-primary { background: var(--accent); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .text-accent { color: var(--accent); }
+    .bg-accent { background-color: var(--accent); }
+    .bg-accent-tint { background-color: var(--accent-tint); }
+    .border-accent-soft { border-color: var(--accent-border); }
+    .nav-item-active {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--hairline);
+      box-shadow: 0 1px 2px rgba(22, 22, 24, 0.04);
+    }
+    .scrollbar-clean::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scrollbar-clean::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-clean::-webkit-scrollbar-thumb { background: #D4D3CE; border-radius: 9999px; }
+    @media print {
+      header, aside, #toast-container, .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+      main { padding: 0 !important; max-width: 100% !important; }
+      .panel { border: 1px solid #D4D4D8 !important; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Slim Editorial App Bar -->
+  <header class="sticky top-0 z-40 h-14 bg-white/95 backdrop-blur border-b border-[#E5E4DF]">
+    <div class="h-full max-w-[1440px] mx-auto px-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="w-7 h-7 rounded-md bg-accent text-white flex items-center justify-center font-serif-editorial text-lg leading-none">P</span>
+          <span class="font-bold tracking-tight text-sm text-[#161618]">PROOF</span>
+        </div>
+        <span class="text-[#D4D3CE] hidden sm:inline">/</span>
+        <span id="header-role-pill" class="hidden sm:inline text-xs font-semibold text-[#161618] truncate"></span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#F9F8F6] border border-[#E5E4DF] text-xs tabular">
+          <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+          <span id="sim-clock" class="font-semibold text-[#161618]">8:30 AM (T+0m)</span>
+          <span class="text-[#A1A1AA]">·</span>
+          <span id="sim-branch-badge" class="font-medium text-[#52525B]">In Progress</span>
+        </div>
+
+        <label for="pressure-select" class="sr-only">Workday pace</label>
+        <select id="pressure-select" class="hidden lg:block text-xs font-medium text-[#52525B] bg-white border border-[#E5E4DF] rounded-md px-2 py-1.5 focus:outline-none">
+          <option value="Normal">Steady Pace</option>
+          <option value="High Pressure" selected>Busy Day</option>
+          <option value="Crisis">Crunch Time</option>
+        </select>
+
+        <button id="btn-toggle-play" type="button" class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-white hover:bg-[#F3F2EE] border border-[#E5E4DF] text-[#161618] transition flex items-center gap-1.5" title="Calm auto-advance (every 15 seconds)">
+          <i data-lucide="play" class="w-3.5 h-3.5 text-[#52525B]"></i>
+          <span id="play-label" class="hidden sm:inline">Auto (15s)</span>
+        </button>
+
+        <button id="btn-next-event" type="button" class="btn-primary px-3 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5">
+          <span>Next Event</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </button>
+
+        <button id="btn-demo-complete" type="button" class="hidden sm:flex px-2.5 py-1.5 rounded-md text-xs font-medium bg-[#F3F2EE] hover:bg-[#E5E4DF] text-[#161618] transition items-center gap-1.5">
+          <span>Complete Demo</span>
+        </button>
+
+        <button id="btn-reset-sim" type="button" class="p-1.5 rounded-md bg-white hover:bg-[#F3F2EE] border border-[#E5E4DF] text-[#52525B] transition" title="Reset session" aria-label="Reset session">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Horizontal Nav -->
+  <div class="lg:hidden bg-white border-b border-[#E5E4DF] px-3 py-2 flex items-center gap-1.5 overflow-x-auto scrollbar-clean">
+    <button type="button" data-route="inbox" class="mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap bg-accent text-white">Inbox</button>
+    <button id="mobile-sheet-btn" type="button" data-route="schedule" class="mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap text-[#52525B] bg-[#F3F2EE]">Ledger</button>
+    <button type="button" data-route="docs" class="mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap text-[#52525B] bg-[#F3F2EE]">Tasks &amp; Files</button>
+    <button id="mobile-sync-btn" type="button" data-route="meeting" class="mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap text-[#52525B] bg-[#F3F2EE]">10:00 Sync</button>
+    <button type="button" data-route="engine" class="mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap text-[#52525B] bg-[#F3F2EE]">Work Engine</button>
+    <button type="button" data-route="passport" class="mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap text-[#52525B] bg-[#F3F2EE]">Proof Passport</button>
+  </div>
+
+  <!-- App Shell -->
+  <div class="flex-1 max-w-[1440px] w-full mx-auto flex">
+
+    <!-- Left Rail -->
+    <aside class="hidden lg:flex w-60 shrink-0 border-r border-[#E5E4DF] bg-[#F9F8F6] flex-col justify-between p-3.5">
+      <div class="space-y-6">
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">Workday</div>
+          <nav class="space-y-0.5" aria-label="Workspace navigation">
+            <button id="rail-inbox" type="button" data-route="inbox" class="rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold border border-transparent transition nav-item-active">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="inbox" class="w-4 h-4 text-accent"></i>
+                <span>Inbox</span>
+              </span>
+              <span id="badge-unread-mail" class="px-1.5 py-0.5 rounded text-[11px] font-semibold tabular bg-accent text-white">1</span>
+            </button>
+
+            <button id="rail-schedule" type="button" data-route="schedule" class="rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:text-[#161618] hover:bg-[#F3F2EE] border border-transparent transition">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="table-2" class="w-4 h-4"></i>
+                <span id="rail-sheet-label">Ledger</span>
+              </span>
+              <span id="badge-schedule-alert" class="hidden w-2 h-2 rounded-full bg-[#B91C1C]"></span>
+            </button>
+
+            <button id="rail-docs" type="button" data-route="docs" class="rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:text-[#161618] hover:bg-[#F3F2EE] border border-transparent transition">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="folder" class="w-4 h-4"></i>
+                <span>Tasks &amp; Files</span>
+              </span>
+              <span id="badge-docs-count" class="text-[11px] font-medium tabular text-[#71717A]">1</span>
+            </button>
+
+            <button id="rail-meeting" type="button" data-route="meeting" class="rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:text-[#161618] hover:bg-[#F3F2EE] border border-transparent transition">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="message-square" class="w-4 h-4"></i>
+                <span id="rail-sync-label">10:00 AM Sync</span>
+              </span>
+              <span id="badge-meeting-live" class="hidden px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800">Live</span>
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">Verification</div>
+          <nav class="space-y-0.5" aria-label="Verification views">
+            <button id="rail-engine" type="button" data-route="engine" class="rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:text-[#161618] hover:bg-[#F3F2EE] border border-transparent transition">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="cpu" class="w-4 h-4"></i>
+                <span>Work Engine</span>
+              </span>
+              <span id="rail-events-pill" class="text-[11px] tabular text-[#71717A]">1/7</span>
+            </button>
+
+            <button id="rail-passport" type="button" data-route="passport" class="rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:text-[#161618] hover:bg-[#F3F2EE] border border-transparent transition">
+              <span class="flex items-center gap-2.5">
+                <i data-lucide="award" class="w-4 h-4"></i>
+                <span>Proof Passport</span>
+              </span>
+              <span id="rail-score-pill" class="text-[11px] font-semibold tabular text-accent">0%</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-[#E5E4DF] space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">Milestones</span>
+          <span id="rail-progress-count" class="text-[11px] font-semibold tabular text-[#161618]">0 / 5</span>
+        </div>
+        <div id="rail-checklist" class="space-y-1.5 text-xs"></div>
+        <div class="p-2.5 rounded-lg bg-white border border-[#E5E4DF] text-[11px] text-[#52525B] leading-snug">
+          <span class="font-semibold text-accent block mb-0.5">Next step</span>
+          <span id="next-step-hint-text"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-7 space-y-5">
+
+      <!-- Context Banner -->
+      <div id="workday-banner" class="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-4 border-b border-[#E5E4DF]">
+        <div class="space-y-1 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-[#52525B]">
+            <span id="banner-role-tag" class="font-semibold text-accent"></span>
+            <span>·</span>
+            <span id="banner-company-tag"></span>
+            <span>·</span>
+            <span id="banner-deadline-tag"></span>
+          </div>
+          <h1 id="mission-headline" class="font-serif-editorial text-2xl sm:text-3xl text-[#161618] tracking-tight leading-tight"></h1>
+        </div>
+        <div class="flex items-center gap-4 text-xs shrink-0 tabular">
+          <div>
+            <span class="text-[#71717A] block">Signals logged</span>
+            <span id="kpi-evidence-count" class="font-bold text-sm text-[#161618]">1</span>
+          </div>
+          <div class="h-7 w-px bg-[#E5E4DF]"></div>
+          <div>
+            <span class="text-[#71717A] block">Live readiness</span>
+            <span id="kpi-score-live" class="font-bold text-sm text-accent">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROUTE 1: INBOX -->
+      <section id="route-inbox" class="panel rounded-xl overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[540px]">
+        <div class="md:col-span-4 border-b md:border-b-0 md:border-r border-[#E5E4DF] flex flex-col">
+          <div class="px-4 py-3 border-b border-[#E5E4DF] bg-[#F9F8F6] flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#161618]">Inbox</span>
+            <span id="inbox-count-label" class="text-[11px] text-[#71717A] tabular">1 thread</span>
+          </div>
+          <div id="email-list" class="divide-y divide-[#F3F2EE] flex-1 overflow-y-auto scrollbar-clean max-h-[520px]"></div>
+        </div>
+        <div id="email-detail" class="md:col-span-8 p-5 sm:p-6 flex flex-col justify-between bg-white"></div>
+      </section>
+
+      <!-- ROUTE 2: LEDGER & PLAN -->
+      <section id="route-schedule" class="hidden space-y-5">
+        <div class="panel rounded-xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="sheet-title" class="text-base font-bold text-[#161618]"></h2>
+                <span id="schedule-file-lock" class="text-[11px] font-medium px-2 py-0.5 rounded bg-[#FFF7ED] text-[#9A3412] border border-orange-200">Open lead email to unlock latest export</span>
+              </div>
+              <p id="sheet-subtitle" class="text-xs text-[#52525B] mt-0.5"></p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="inline-flex rounded-md border border-[#E5E4DF] bg-[#F9F8F6] p-0.5 text-xs">
+                <button type="button" data-filter="all" class="batch-filter-btn px-2.5 py-1 rounded font-semibold bg-white text-[#161618] shadow-sm">All</button>
+                <button type="button" data-filter="breach" class="batch-filter-btn px-2.5 py-1 rounded font-medium text-[#52525B]">Flagged Only</button>
+              </div>
+              <button id="btn-inspect-predecessor" type="button" class="btn-primary px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5">
+                <i data-lucide="search-check" class="w-3.5 h-3.5"></i>
+                <span id="audit-btn-label">Run Audit</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-[#E5E4DF] rounded-lg">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm tabular">
+              <thead>
+                <tr id="ledger-head-row" class="bg-[#F9F8F6] border-b border-[#E5E4DF] text-[#52525B] font-semibold text-xs"></tr>
+              </thead>
+              <tbody id="schedule-table-body" class="divide-y divide-[#F3F2EE]"></tbody>
+            </table>
+          </div>
+
+          <div id="root-cause-panel" class="hidden rounded-lg border border-accent-soft bg-accent-tint p-4 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-accent flex items-center gap-1.5">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>Root Cause Verified &amp; Logged</span>
+              </span>
+              <span id="sla-calc-pill" class="font-mono-tech text-[11px] text-accent bg-white px-2 py-0.5 rounded border border-accent-soft"></span>
+            </div>
+            <p id="root-cause-text" class="text-xs sm:text-sm text-[#161618] leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="panel rounded-xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-[#E5E4DF] pb-3">
+            <div>
+              <h3 id="plan-title" class="text-sm font-bold text-[#161618]"></h3>
+              <p id="plan-subtitle" class="text-xs text-[#52525B] mt-0.5"></p>
+            </div>
+            <span id="forecast-status-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded bg-[#F3F2EE] text-[#52525B]">Draft</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label for="mitigation-select" class="block text-xs font-semibold text-[#161618] mb-1.5">Recommended Decision</label>
+              <select id="mitigation-select" class="w-full rounded-lg border border-[#D4D3CE] bg-white px-3 py-2 text-xs sm:text-sm text-[#161618] focus:outline-none"></select>
+            </div>
+            <div>
+              <label for="forecast-delay-input" id="metric-input-label" class="block text-xs font-semibold text-[#161618] mb-1.5">Key Figure</label>
+              <input id="forecast-delay-input" type="number" class="w-full rounded-lg border border-[#D4D3CE] bg-white px-3 py-2 text-xs sm:text-sm font-semibold tabular text-[#161618] focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label for="forecast-rationale" class="block text-xs font-semibold text-[#161618] mb-1.5">Executive Justification</label>
+            <textarea id="forecast-rationale" rows="2" placeholder="Summarize your verified findings, contract or data-room evidence, and concrete next step..." class="w-full rounded-lg border border-[#D4D3CE] bg-white px-3 py-2 text-xs sm:text-sm text-[#161618] focus:outline-none"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span class="text-xs text-[#71717A]">Submitting before running the root-cause audit triggers a leadership challenge.</span>
+            <button id="btn-submit-forecast" type="button" class="btn-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Submit Official Decision</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROUTE 3: TASKS & FILES -->
+      <section id="route-docs" class="hidden grid grid-cols-1 md:grid-cols-12 gap-5 min-h-[540px]">
+        <div class="md:col-span-5 space-y-5">
+          <div class="panel rounded-xl p-4 space-y-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#71717A]">Active Tasks</h2>
+            <div id="tasks-list" class="space-y-2"></div>
+          </div>
+          <div class="panel rounded-xl p-4 space-y-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-[#71717A]">Workspace Files</h2>
+            <div id="docs-list" class="space-y-2"></div>
+          </div>
+        </div>
+        <div id="doc-viewer" class="md:col-span-7 panel rounded-xl p-5 sm:p-6 flex flex-col justify-between bg-white">
+          <div class="text-sm text-[#71717A] my-auto text-center py-14">
+            Select a file on the left to review it. Every file inspection is timestamped in your evidence chain.
+          </div>
+        </div>
+      </section>
+
+      <!-- ROUTE 4: STAKEHOLDER SYNC -->
+      <section id="route-meeting" class="hidden panel rounded-xl p-5 sm:p-6 min-h-[540px] flex flex-col justify-between space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#E5E4DF]">
+          <div>
+            <h2 id="sync-title" class="text-base font-bold text-[#161618]"></h2>
+            <p id="meeting-attendees" class="text-xs text-[#52525B] mt-0.5"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="manager-style-select" class="text-xs text-[#71717A]">Manager persona:</label>
+            <select id="manager-style-select" class="text-xs font-medium rounded-md border border-[#E5E4DF] bg-[#F9F8F6] px-2.5 py-1.5 text-[#161618]">
+              <option value="direct">Direct &amp; Fast-Paced</option>
+              <option value="collaborative">Collaborative &amp; Analytical</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="meeting-chat-feed" class="flex-1 space-y-3 max-h-[340px] overflow-y-auto scrollbar-clean pr-1"></div>
+
+        <div class="border-t border-[#E5E4DF] pt-3.5 space-y-2.5">
+          <div class="flex flex-wrap gap-2" id="meeting-quick-replies"></div>
+          <div class="flex gap-2">
+            <input id="meeting-input" type="text" placeholder="Present your evidence-backed recommendation..." class="flex-1 rounded-lg border border-[#D4D3CE] px-3.5 py-2 text-xs sm:text-sm focus:outline-none" />
+            <button id="btn-send-meeting" type="button" class="btn-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROUTE 5: WORK ENGINE -->
+      <section id="route-engine" class="hidden space-y-5">
+        <div class="pb-4 border-b border-[#E5E4DF]">
+          <div class="text-xs font-semibold text-accent uppercase tracking-wider">Deterministic Runtime</div>
+          <h2 class="font-serif-editorial text-2xl sm:text-3xl text-[#161618] mt-0.5">Work State, YAML Config &amp; Evidence Chain</h2>
+          <p class="text-xs sm:text-sm text-[#52525B] mt-1 max-w-2xl">
+            One deterministic state engine executes role-specific YAML configs, logging every decision into an auditable evidence trail with zero live LLM hallucinations.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 bg-[#161618] text-zinc-100 rounded-xl border border-zinc-800 p-4 flex flex-col">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-2.5 mb-3">
+              <span class="font-mono-tech text-xs font-medium text-emerald-400">work_state.json</span>
+              <span id="variant-seed-tag" class="font-mono-tech text-[11px] text-zinc-400"></span>
+            </div>
+            <pre id="engine-workstate-json" class="font-mono-tech text-[11px] leading-relaxed text-zinc-200 overflow-x-auto flex-1"></pre>
+          </div>
+
+          <div class="lg:col-span-7 panel rounded-xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-[#E5E4DF] pb-2.5">
+              <span id="yaml-filename" class="font-mono-tech text-xs font-semibold text-[#161618]"></span>
+              <span class="text-xs text-[#71717A]">1 Engine · N Role Packs</span>
+            </div>
+            <div id="engine-timeline-list" class="space-y-2 max-h-[380px] overflow-y-auto scrollbar-clean"></div>
+          </div>
+        </div>
+
+        <div class="panel rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-[#161618]">Auditable Evidence Chain</h3>
+              <p class="text-xs text-[#71717A]">Every event, reaction, rule check, and decision logged in chronological order.</p>
+            </div>
+            <span id="engine-log-count" class="text-xs font-semibold tabular px-2.5 py-1 rounded bg-[#F3F2EE] text-[#161618]">0 entries</span>
+          </div>
+          <div class="overflow-x-auto border border-[#E5E4DF] rounded-lg">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#F9F8F6] border-b border-[#E5E4DF] text-[#52525B] font-semibold">
+                  <th class="py-2.5 px-3.5">Time</th>
+                  <th class="py-2.5 px-3.5">Event &amp; Action</th>
+                  <th class="py-2.5 px-3.5">Rule Evaluated</th>
+                  <th class="py-2.5 px-3.5">Skill</th>
+                  <th class="py-2.5 px-3.5 text-right">Impact</th>
+                </tr>
+              </thead>
+              <tbody id="engine-evidence-table" class="divide-y divide-[#F3F2EE]"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROUTE 6: PROOF PASSPORT -->
+      <section id="route-passport" class="hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#E5E4DF]">
+          <div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-semibold text-accent uppercase tracking-wider">Verified Dynamic Credential</span>
+              <span class="text-[#D4D3CE]">·</span>
+              <span id="passport-pressure-tag" class="text-[#52525B] font-medium">Busy Day</span>
+            </div>
+            <h2 id="passport-role-title" class="font-serif-editorial text-2xl sm:text-3xl text-[#161618] mt-0.5"></h2>
+            <p class="text-xs text-[#52525B] mt-0.5">
+              Verified via live simulation (<span id="passport-scenario-name"></span>) · Refresh cycle: 24 months.
+            </p>
+          </div>
+          <button id="btn-print-passport" type="button" class="no-print px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-[#F3F2EE] border border-[#E5E4DF] text-[#161618] transition flex items-center gap-1.5 self-start sm:self-auto">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>Print / Save PDF</span>
+          </button>
+        </div>
+
+        <div class="panel rounded-xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-5">
+            <div class="relative h-64">
+              <canvas id="competency-radar-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#E5E4DF]">
+              <div>
+                <div class="text-xs text-[#71717A] font-medium">Overall Verified Score</div>
+                <div class="flex items-baseline gap-3 mt-0.5">
+                  <span id="passport-overall-score" class="font-serif-editorial text-4xl text-[#161618] tabular">0%</span>
+                  <span id="passport-level-badge" class="text-xs font-semibold px-2.5 py-1 rounded bg-accent-tint text-accent border border-accent-soft">Level 1: Execute</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-6 text-xs tabular">
+                <div><span class="text-[#71717A] block">Analyze</span><span id="pillar-analyze" class="font-bold text-base text-[#161618]">0%</span></div>
+                <div><span class="text-[#71717A] block">Execute</span><span id="pillar-execute" class="font-bold text-base text-[#161618]">0%</span></div>
+                <div><span class="text-[#71717A] block">Lead</span><span id="pillar-lead" class="font-bold text-base text-[#161618]">0%</span></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="font-semibold text-[#161618]">6-Level Maturity Scale</span>
+                <span class="text-[#71717A]">Execute through Expert</span>
+              </div>
+              <div id="levels-strip" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5"></div>
+            </div>
+
+            <div class="p-3.5 rounded-lg bg-[#161618] text-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                  <span>Tamper-Evident Proof Ledger (SHA-256)</span>
+                </div>
+                <div id="proof-ledger-hash" class="font-mono-tech text-[11px] text-zinc-300 truncate mt-1">Pending activity...</div>
+              </div>
+              <button id="btn-copy-hash" type="button" class="no-print px-3 py-1.5 rounded text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white shrink-0 transition">Copy Hash</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 panel rounded-xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-bold text-[#161618]">Controlled Side-by-Side Finalist Comparison</h3>
+                <p class="text-xs text-[#71717A]">All finalists handled the exact same incident under identical timing and rules.</p>
+              </div>
+              <button id="btn-toggle-blind" type="button" class="no-print px-3 py-1.5 rounded-md text-xs font-semibold bg-[#F3F2EE] hover:bg-[#E5E4DF] text-[#161618] transition flex items-center gap-1.5">
+                <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                <span id="blind-mode-label">Blind Shortlist: ON</span>
+              </button>
+            </div>
+            <div class="overflow-x-auto border border-[#E5E4DF] rounded-lg">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm tabular">
+                <thead>
+                  <tr class="bg-[#F9F8F6] border-b border-[#E5E4DF] text-[#52525B] font-semibold text-xs">
+                    <th class="py-2.5 px-3.5">Candidate</th>
+                    <th class="py-2.5 px-3.5">Outcome Path</th>
+                    <th class="py-2.5 px-3.5 text-right">Root Cause</th>
+                    <th class="py-2.5 px-3.5 text-right">Score</th>
+                    <th class="py-2.5 px-3.5 text-right no-print">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="finalists-table-body" class="divide-y divide-[#F3F2EE]"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 panel rounded-xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-[#161618]">Mutual Proof (Employer)</h3>
+                <p class="text-xs text-[#71717A]">Verified hiring reliability</p>
+              </div>
+              <span class="font-bold text-sm tabular px-2.5 py-1 rounded bg-accent-tint text-accent border border-accent-soft">94 / 100</span>
+            </div>
+            <div class="p-3 rounded-lg bg-[#F9F8F6] border border-[#E5E4DF] space-y-0.5">
+              <div class="text-[11px] font-semibold text-[#52525B]">Published Salary Commitment</div>
+              <div id="salary-range" class="text-sm font-bold tabular text-[#161618]"></div>
+              <div id="salary-meta" class="text-[11px] text-[#71717A]"></div>
+            </div>
+            <div class="space-y-2.5 text-xs tabular">
+              <div><div class="flex justify-between mb-1"><span class="text-[#52525B]">Salary Transparency</span><span class="font-semibold text-[#161618]">98%</span></div><div class="h-1.5 bg-[#F3F2EE] rounded-full overflow-hidden"><div class="h-full bg-accent w-[98%]"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span class="text-[#52525B]">Response Reliability</span><span class="font-semibold text-[#161618]">94%</span></div><div class="h-1.5 bg-[#F3F2EE] rounded-full overflow-hidden"><div class="h-full bg-accent w-[94%]"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span class="text-[#52525B]">Paid Trial Reliability</span><span class="font-semibold text-[#161618]">100%</span></div><div class="h-1.5 bg-[#F3F2EE] rounded-full overflow-hidden"><div class="h-full bg-accent w-full"></div></div></div>
+              <div><div class="flex justify-between mb-1"><span class="text-[#52525B]">Offer Consistency</span><span class="font-semibold text-[#161618]">89%</span></div><div class="h-1.5 bg-[#F3F2EE] rounded-full overflow-hidden"><div class="h-full bg-accent w-[89%]"></div></div></div>
+            </div>
+            <div class="pt-2.5 border-t border-[#E5E4DF] flex items-center justify-between text-xs text-[#52525B]">
+              <span>Discovery Credits left</span>
+              <span id="proof-credits-count" class="font-bold tabular text-[#161618]">5 credits</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const CFG = {"filename": "project-scheduler.html", "pageTitle": "PROOF · Project Scheduler Workspace", "accent": "#1E3A5F", "accentHover": "#152B47", "accentTint": "#EFF4FA", "accentBorder": "#C5D7EA", "accentRgba": "rgba(30, 58, 95, 0.14)", "scenarioId": "PC-SCHED-01", "roleTitle": "Project Scheduler (Project Controls)", "company": "Orion Federal Infrastructure", "deadlineLabel": "Schedule Update 08 due 2:00 PM", "headline": "Critical activity A-142 shows -12 days of float on a locked federal milestone.", "sheetNavLabel": "Schedule Update 08", "sheetTitle": "Primavera P6 / Schedule Update 08 Ledger", "sheetSubtitle": "Click any critical activity to inspect predecessors and verify root cause before updating the official forecast.", "auditBtnLabel": "Audit Predecessor A-142", "syncNavLabel": "10:00 AM Review", "syncTitle": "10:00 AM Weekly Project Controls Review", "syncAttendees": "Sarah Jenkins (Owner PM) · Marcus Vance (Contractor PM) · You", "yamlName": "scenarios/project_scheduler_delay.yaml", "col1": "Activity ID", "col2": "Activity Name", "col3": "Predecessor", "col4": "Progress", "col5": "Total Float", "col6": "Variance", "col7": "Status", "rows": [{"id": "A-108", "c2": "Site Grading & Foundations", "c3": "NTP", "c4": "100%", "c5": "0d", "c6": "0d", "status": "Complete", "breach": false}, {"id": "A-125", "c2": "Structural Steel Erection", "c3": "A-108", "c4": "85%", "c5": "+4d", "c6": "+2d", "status": "On Track", "breach": false}, {"id": "A-128", "c2": "15kV Switchgear Delivery", "c3": "Submittal #14", "c4": "40%", "c5": "-14d", "c6": "-14d", "status": "Supplier Delay", "breach": false}, {"id": "A-142", "c2": "Critical Switchgear Install", "c3": "A-128", "c4": "15%", "c5": "-12d", "c6": "-12d", "status": "Negative Float", "breach": true}, {"id": "A-156", "c2": "MEP Commissioning & Test", "c3": "A-142", "c4": "0%", "c5": "-12d", "c6": "-12d", "status": "Fast-Track Option", "breach": false}, {"id": "A-180", "c2": "Substantial Completion", "c3": "A-156", "c4": "0%", "c5": "LOCKED", "c6": "Non-Movable", "status": "Federal Milestone", "breach": false}], "breachId": "A-142", "rootCausePill": "Predecessor A-128 (+14d) · PO issued Day 28 (Limit: 15d)", "rootCauseText": "Audit confirmed A-142 negative float (-12d) is driven by predecessor A-128 (15kV Switchgear). Because the Contractor issued the purchase order 28 days after submittal approval (violating Contract Clause 8.3's 15-day window), the delay is non-excusable. Fast-tracking A-156 protects milestone A-180.", "planTitle": "Official Schedule Forecast & Mitigation Plan", "planSubtitle": "Choose your recovery strategy and declare the net projected completion variance.", "strategyOptions": [{"val": "optimal", "label": "Fast-track A-156 MEP + reject excusable claim under Clause 8.3 + protect A-180"}, {"val": "bad_risk", "label": "Request a +21-day extension on federal milestone A-180"}, {"val": "bad_concede", "label": "Grant the Contractor's 14-day excusable delay claim without PO audit"}, {"val": "passive", "label": "Leave Update 08 unchanged until next month's cycle"}], "metricLabel": "Net Forecast Delay After Mitigation (Days)", "metricDefault": 4, "metricUnit": "days", "metricMin": 0, "metricMax": 60, "metricStep": 1, "vpName": "Sarah Jenkins", "vpFull": "Sarah Jenkins (Owner PM)", "vpRole": "Owner PM", "peerFull": "Marcus Vance (Contractor PM)", "opsFull": "Elena Rostova (Procurement Lead)", "kickoffSubject": "Schedule Update 08 forecast needed before 2:00 PM", "kickoffBody": "Hi,\n\nThe federal oversight board needs a verified forecast on Schedule Update 08 before 2:00 PM today. Field reports mention a potential 21-day slip on Substantial Completion (A-180).\n\nPlease reply to confirm you are auditing critical activity A-142 and Contract Clause 8.3, and come prepared for our 10:00 AM Project Controls Review.\n\nBest,\nSarah Jenkins", "proactiveReply": "Got it, Sarah. I am auditing predecessor A-128 on critical activity A-142 and checking Contract Clause 8.3 now so I can bring a grounded mitigation plan to the 10:00 AM review ahead of 2:00 PM.", "basicReply": "Thanks Sarah, I have received this and will look into Update 08 today.", "midEmailSubject": "A-128 Procurement Log: PO issued 28 days post-submittal", "midEmailBody": "Hi,\n\nI just pulled the procurement log for A-128 (15kV Switchgear). The supplier delay is +14 days, but the Contractor did not issue the Purchase Order until Day 28 after submittal approval (13 days past the 15-day contractual deadline).\n\nThis directly drives the -12d float on A-142.\n\nElena Rostova", "doc1Name": "Contract_Clause_8.3_Delay.pdf", "doc1Size": "410 KB", "doc1Cite": "Under Contract Clause 8.3, supplier delays are non-excusable if the PO is issued more than 15 days after submittal approval (Contractor issued on Day 28), and milestone A-180 remains non-movable.", "doc1Content": "CONTRACT CLAUSE 8.3 · PROCUREMENT DELAY ATTRIBUTION\n\n1. A long-lead equipment delay (A-128 Switchgear) qualifies as excusable ONLY if the Contractor provides written proof that the purchase order was issued within 15 calendar days of submittal approval.\n2. Failure to meet the 15-day ordering window classifies the slip as Non-Excusable Contractor Delay.\n3. Federal Milestone A-180 (Substantial Completion) is strictly non-movable; recovery schedules must use logic re-sequencing or fast-tracking at Contractor expense.", "doc2Name": "Schedule_Update_08_Extract.xlsx", "doc2Size": "1.4 MB", "doc2Content": "PRIMAVERA P6 SCHEDULE UPDATE 08 EXTRACT\n\nProgram: Orion Federal Infrastructure\nCritical Path: A-108 -> A-128 -> A-142 -> A-156 -> A-180\nA-142 Total Float: -12 calendar days\nRoot Predecessor: A-128 (+14d supplier slip, PO issued Day 28)\nMitigation Opportunity: Overlapping A-156 MEP Commissioning recovers 8 to 10 days.", "doc3Name": "Contractor_Time_Extension_Claim.pdf", "doc3Size": "640 KB", "doc3Cite": "Contractor's 14-day excusable claim contradicts their own Exhibit B PO timestamp (Day 28 post-submittal), disqualifying relief under Clause 8.3.", "doc3Content": "CONTRACTOR CLAIM #CLM-08 · REQUEST FOR 14-DAY EXTENSION\n\nClaimant: Marcus Vance (Contractor PM)\nRequest: 14 excusable calendar days on Milestone A-180 due to global switchgear lead times.\n\nAudit Finding: Exhibit B confirms the Purchase Order was signed 28 days after submittal approval, breaching the 15-day rule in Clause 8.3.", "syncOpenerProactive": "Thanks for isolating A-128 early. Marcus is still requesting 14 excusable days on A-180. What is your contractual position and mitigation plan?", "syncOpenerCollab": "Good work tracing the float to A-128. Walk us through how we reject the claim under Clause 8.3 and recover float on A-156.", "syncOpenerReactive": "Hold on: your forecast moved without auditing the A-128 predecessor or Clause 8.3. How do we protect A-180 now?", "syncOpenerPending": "We are about to brief the federal board and still need your diagnosis on A-142. Why is our critical path showing -12 days of float?", "syncPeerLine": "Switchgear delays are industry-wide. We need a 14-day excusable extension on A-180 signed off today.", "syncStrongLabel": "Fact-based defense (A-128 PO Day 28 + Clause 8.3 + Fast-Track A-156)", "syncStrongText": "Our audit traced A-142 to A-128 where the PO was issued on Day 28, breaching the 15-day rule in Clause 8.3. The delay is non-excusable, and fast-tracking A-156 protects milestone A-180.", "syncStrongKeywords": ["8.3", "a-128", "day 28", "fast-track", "non-excusable", "a-156"], "syncReplyGood": "Rock solid. Linking the Day 28 PO timestamp directly to Clause 8.3 and fast-tracking A-156 protects our federal milestone. Submit your official forecast.", "syncReplyWeak": "That is too general for the federal oversight board. Cite the Day 28 PO breach under Clause 8.3 and your A-156 recovery logic.", "salaryRange": "$118,000 - $138,000 / yr", "salaryMeta": "Hybrid · Bay Area or Federal Sites · 10-day decision SLA", "finalists": [{"id": "cand-b", "blindName": "Finalist #2 (Anonymous)", "realName": "Jordan Ellis (ex-Bechtel)", "branch": "Proactive Lead", "rootCause": "Verified", "score": 88}, {"id": "cand-c", "blindName": "Finalist #3 (Anonymous)", "realName": "Morgan Patel (ex-Turner)", "branch": "Reactive Challenge", "rootCause": "Missed", "score": 61}]};
+    const LEVELS = [
+      { num: 1, name: 'Execute', min: 0 },
+      { num: 2, name: 'Analyze', min: 35 },
+      { num: 3, name: 'Decide', min: 55 },
+      { num: 4, name: 'Adapt', min: 70 },
+      { num: 5, name: 'Lead', min: 82 },
+      { num: 6, name: 'Expert', min: 92 }
+    ];
+
+    let appState = {};
+    let timerInterval = null;
+    let radarChart = null;
+
+    function initState(keepRoute = 'inbox') {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      appState = {
+        activeRoute: keepRoute,
+        batchFilter: 'all',
+        pressureProfile: 'High Pressure',
+        managerStyle: 'direct',
+        playing: false,
+        simMinutes: 0,
+        selectedEmailId: 'mail-1',
+        selectedDocId: null,
+        blindMode: true,
+        proofCredits: 5,
+        unlockedFinalists: {},
+        timeline: [
+          { id: 'EVT-01', atMin: 0, clock: '8:30 AM', type: 'EMAIL_IN', title: `${CFG.vpName} kickoff brief (2:00 PM deadline)`, condition: 'session_started == true', status: 'FIRED' },
+          { id: 'EVT-02', atMin: 8, clock: '8:38 AM', type: 'FILE_DROP', title: `Unlocked ${CFG.doc2Name}`, condition: 'email_read == true || T >= 8m', status: 'PENDING' },
+          { id: 'EVT-03', atMin: 18, clock: '8:48 AM', type: 'KPI_ALERT', title: `Alert triggered on ${CFG.breachId}`, condition: 'variance_threshold_exceeded == true', status: 'PENDING' },
+          { id: 'EVT-04', atMin: 30, clock: '9:00 AM', type: 'EMAIL_IN', title: `Diagnostic update from ${CFG.opsFull}`, condition: 'T >= 30m', status: 'PENDING' },
+          { id: 'EVT-05', atMin: 45, clock: '9:15 AM', type: 'MEETING_LIVE', title: `${CFG.syncTitle} opened`, condition: 'T >= 45m', status: 'PENDING' },
+          { id: 'EVT-06', atMin: 60, clock: '9:30 AM', type: 'DOC_DISPUTE', title: `New file added: ${CFG.doc3Name}`, condition: 'T >= 60m', status: 'PENDING' },
+          { id: 'EVT-07', atMin: 90, clock: '10:00 AM', type: 'WRAP_UP', title: 'Workday closed and SHA-256 Proof Passport finalized', condition: 'plan_submitted == true || T >= 90m', status: 'PENDING' }
+        ],
+        workState: {
+          scenario_id: CFG.scenarioId,
+          company: CFG.company,
+          role: CFG.roleTitle,
+          flagged_item: CFG.breachId,
+          email_read: false,
+          lead_notified: false,
+          ledger_unlocked: false,
+          root_cause_found: false,
+          key_doc_reviewed: false,
+          plan_submitted: false,
+          submitted_without_audit: false,
+          selected_strategy: null,
+          declared_metric: CFG.metricDefault,
+          meeting_attended: false,
+          meeting_defended: false,
+          branch_active: 'In Progress',
+          risk_flags: []
+        },
+        emails: [
+          {
+            id: 'mail-1', from: CFG.vpFull, role: CFG.vpRole, time: '8:30 AM',
+            subject: CFG.kickoffSubject, body: CFG.kickoffBody,
+            read: false, replied: false, replyText: '', replySignals: [], urgent: true
+          }
+        ],
+        tasks: [
+          { id: 'task-1', title: `Reply to ${CFG.vpName} to confirm ownership`, done: false, unlockedAt: 0 }
+        ],
+        docs: [
+          { id: 'doc-1', name: CFG.doc1Name, size: CFG.doc1Size, read: false, canCite: true, citeText: CFG.doc1Cite, content: CFG.doc1Content }
+        ],
+        meetingMessages: [],
+        evidenceChain: [
+          { time: '8:30 AM', event: 'SESSION_START', action: `Started ${CFG.scenarioId} (${CFG.roleTitle})`, rule: 'Initialized deterministic Work State', competency: 'System', delta: 0 }
+        ],
+        scores: { analyze: 0, execute: 0, lead: 0, riskControl: 20, communication: 0 },
+        ledgerHash: ''
+      };
+      computeLedgerHash();
+      hydrateStaticLabels();
+      renderAll();
+    }
+
+    function hydrateStaticLabels() {
+      document.getElementById('header-role-pill').textContent = `${CFG.company} · ${CFG.roleTitle}`;
+      document.getElementById('mobile-sheet-btn').textContent = CFG.sheetNavLabel;
+      document.getElementById('mobile-sync-btn').textContent = CFG.syncNavLabel;
+      document.getElementById('rail-sheet-label').textContent = CFG.sheetNavLabel;
+      document.getElementById('rail-sync-label').textContent = CFG.syncNavLabel;
+      document.getElementById('banner-role-tag').textContent = CFG.roleTitle;
+      document.getElementById('banner-company-tag').textContent = CFG.company;
+      document.getElementById('banner-deadline-tag').textContent = CFG.deadlineLabel;
+      document.getElementById('mission-headline').textContent = CFG.headline;
+      document.getElementById('sheet-title').textContent = CFG.sheetTitle;
+      document.getElementById('sheet-subtitle').textContent = CFG.sheetSubtitle;
+      document.getElementById('audit-btn-label').textContent = CFG.auditBtnLabel;
+      document.getElementById('plan-title').textContent = CFG.planTitle;
+      document.getElementById('plan-subtitle').textContent = CFG.planSubtitle;
+      document.getElementById('metric-input-label').textContent = CFG.metricLabel;
+      const mi = document.getElementById('forecast-delay-input');
+      mi.min = CFG.metricMin; mi.max = CFG.metricMax; mi.step = CFG.metricStep; mi.value = CFG.metricDefault;
+      document.getElementById('sync-title').textContent = CFG.syncTitle;
+      document.getElementById('meeting-attendees').textContent = CFG.syncAttendees;
+      document.getElementById('yaml-filename').textContent = CFG.yamlName;
+      document.getElementById('variant-seed-tag').textContent = CFG.scenarioId;
+      document.getElementById('passport-role-title').textContent = `Proof Passport: ${CFG.roleTitle}`;
+      document.getElementById('passport-scenario-name').textContent = CFG.company;
+      document.getElementById('salary-range').textContent = CFG.salaryRange;
+      document.getElementById('salary-meta').textContent = CFG.salaryMeta;
+
+      document.getElementById('ledger-head-row').innerHTML = `
+        <th class="py-2.5 px-3.5">${escapeHtml(CFG.col1)}</th>
+        <th class="py-2.5 px-3.5">${escapeHtml(CFG.col2)}</th>
+        <th class="py-2.5 px-3.5">${escapeHtml(CFG.col3)}</th>
+        <th class="py-2.5 px-3.5 text-right">${escapeHtml(CFG.col4)}</th>
+        <th class="py-2.5 px-3.5 text-right">${escapeHtml(CFG.col5)}</th>
+        <th class="py-2.5 px-3.5 text-right">${escapeHtml(CFG.col6)}</th>
+        <th class="py-2.5 px-3.5">${escapeHtml(CFG.col7)}</th>
+      `;
+
+      const sel = document.getElementById('mitigation-select');
+      sel.innerHTML = '<option value="">Select your decision...</option>' +
+        CFG.strategyOptions.map(o => `<option value="${o.val}">${escapeHtml(o.label)}</option>`).join('');
+    }
+
+    function showToast(title, message, tone = 'info') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        info: 'bg-[#161618] text-white border-zinc-700',
+        success: 'bg-accent text-white border-transparent',
+        warn: 'bg-[#FFF7ED] text-[#9A3412] border-orange-200',
+        danger: 'bg-[#FEF2F2] text-[#991B1B] border-red-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-lg border px-3.5 py-2.5 shadow-md text-xs transition-all duration-200 ${styles[tone] || styles.info}`;
+      el.innerHTML = `<div class="font-bold">${escapeHtml(title)}</div><div class="opacity-90 mt-0.5 leading-snug">${escapeHtml(message)}</div>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function formatClock(minutes) {
+      const total = 8 * 60 + 30 + minutes;
+      const h24 = Math.floor(total / 60);
+      const ampm = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${String(total % 60).padStart(2, '0')} ${ampm}`;
+    }
+
+    function logEvidence(event, action, rule, competency, delta = 0) {
+      appState.evidenceChain.push({ time: formatClock(appState.simMinutes), event, action, rule, competency, delta });
+      computeLedgerHash();
+    }
+
+    function computeLedgerHash() {
+      const payload = JSON.stringify({ id: CFG.scenarioId, branch: appState.workState.branch_active, chain: appState.evidenceChain });
+      let h1 = 0xdeadbeef ^ payload.length, h2 = 0x41c6ce57 ^ payload.length;
+      for (let i = 0; i < payload.length; i++) {
+        const ch = payload.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      appState.ledgerHash = (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0') +
+        ((h1 ^ h2) >>> 0).toString(16).padStart(8, '0') + ((h1 + h2) >>> 0).toString(16).padStart(8, '0') +
+        (Math.imul(h1, 31) >>> 0).toString(16).padStart(8, '0') + (Math.imul(h2, 17) >>> 0).toString(16).padStart(8, '0') +
+        ((h1 ^ 0x9e3779b9) >>> 0).toString(16).padStart(8, '0') + ((h2 ^ 0x85ebca6b) >>> 0).toString(16).padStart(8, '0');
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        try {
+          window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload)).then(buf => {
+            appState.ledgerHash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            const el = document.getElementById('proof-ledger-hash');
+            if (el) el.textContent = `sha256:${appState.ledgerHash}`;
+          }).catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function recalculateScores() {
+      const ws = appState.workState;
+      let analyze = 0, execute = 0, lead = 0, riskControl = 20, communication = 0;
+      if (ws.email_read) { execute += 10; communication += 15; }
+      if (ws.lead_notified) { communication += 45; lead += 25; }
+      if (ws.root_cause_found) { analyze += 55; riskControl += 30; }
+      if (ws.key_doc_reviewed) { analyze += 45; riskControl += 30; }
+      if (ws.plan_submitted) {
+        execute += 45;
+        if (ws.selected_strategy === 'optimal') { execute += 45; riskControl += 20; lead += 25; }
+        else if (ws.selected_strategy === 'bad_risk') { execute += 10; riskControl = Math.max(0, riskControl - 35); }
+        else if (ws.selected_strategy === 'bad_concede') { execute += 15; riskControl = Math.max(0, riskControl - 25); }
+        else { execute += 5; }
+        if (ws.submitted_without_audit) { analyze = Math.max(0, analyze - 20); riskControl = Math.max(0, riskControl - 20); }
+      }
+      if (ws.meeting_attended) { lead += 15; communication += 15; }
+      if (ws.meeting_defended) { lead += 35; communication += 25; }
+      appState.scores = {
+        analyze: Math.min(100, analyze), execute: Math.min(100, execute),
+        lead: Math.min(100, lead), riskControl: Math.min(100, riskControl), communication: Math.min(100, communication)
+      };
+      if (ws.submitted_without_audit || ws.selected_strategy === 'bad_risk' || ws.selected_strategy === 'bad_concede') ws.branch_active = 'Reactive Challenge';
+      else if (ws.root_cause_found && ws.lead_notified) ws.branch_active = 'Proactive Lead';
+      else if (appState.simMinutes >= 60 && !ws.lead_notified) ws.branch_active = 'Escalated';
+      else ws.branch_active = 'In Progress';
+    }
+
+    function getOverallScore() {
+      const s = appState.scores;
+      return Math.round((s.analyze * 0.25) + (s.execute * 0.25) + (s.lead * 0.20) + (s.riskControl * 0.15) + (s.communication * 0.15));
+    }
+
+    function getCurrentLevel(score) {
+      let cur = LEVELS[0];
+      for (const l of LEVELS) { if (score >= l.min) cur = l; }
+      return cur;
+    }
+
+    function getNextStepHint() {
+      const ws = appState.workState;
+      if (!ws.lead_notified) return `Reply to ${CFG.vpName} in Inbox to confirm ownership.`;
+      if (!ws.root_cause_found) return `Open ${CFG.sheetNavLabel} and audit ${CFG.breachId}.`;
+      if (!ws.key_doc_reviewed) return `Review ${CFG.doc1Name} in Tasks & Files.`;
+      if (appState.meetingMessages.length === 0) return `Click Next Event to open ${CFG.syncNavLabel}.`;
+      if (!ws.meeting_defended) return `Defend your findings in ${CFG.syncNavLabel}.`;
+      if (!ws.plan_submitted) return `Submit your official decision in ${CFG.sheetNavLabel}.`;
+      return 'All milestones complete. Open Proof Passport.';
+    }
+
+    function triggerNextEvent() {
+      const next = appState.timeline.find(e => e.status === 'PENDING');
+      if (!next) { showToast('Workday Complete', 'All events finished. Open Proof Passport.', 'success'); return; }
+      appState.simMinutes = next.atMin;
+      fireEvent(next);
+      recalculateScores();
+      renderAll();
+    }
+
+    function fireEvent(ev) {
+      const ws = appState.workState;
+      ev.status = 'FIRED';
+      if (ev.id === 'EVT-02') {
+        ws.ledger_unlocked = true;
+        appState.docs.push({ id: 'doc-2', name: CFG.doc2Name, size: CFG.doc2Size, read: false, canCite: false, content: CFG.doc2Content });
+        logEvidence('FILE_DROP', `Unlocked ${CFG.doc2Name}`, 'Rule: email_read == true || T >= 8m', 'Execute', 0);
+        showToast('8:38 AM · File Unlocked', `${CFG.doc2Name} is ready in ${CFG.sheetNavLabel}.`, 'info');
+      } else if (ev.id === 'EVT-03') {
+        appState.tasks.push({ id: 'task-2', title: `Audit ${CFG.breachId} in ${CFG.sheetNavLabel}`, done: ws.root_cause_found, unlockedAt: 18 });
+        logEvidence('KPI_ALERT', `Flagged anomaly on ${CFG.breachId}`, 'Rule: threshold_exceeded == true', 'Analyze', 0);
+        showToast('8:48 AM · Alert', `${CFG.breachId} requires root-cause inspection.`, 'warn');
+      } else if (ev.id === 'EVT-04') {
+        appState.emails.unshift({
+          id: 'mail-2', from: CFG.opsFull, role: 'Specialist Update', time: ev.clock,
+          subject: CFG.midEmailSubject, body: CFG.midEmailBody,
+          read: false, replied: false, replyText: '', replySignals: [], urgent: true
+        });
+        logEvidence('EMAIL_IN', `Diagnostic update received from ${CFG.opsFull}`, 'Rule: T+30m trigger', 'Analyze', 0);
+        showToast('9:00 AM · New Email', `${CFG.opsFull} sent diagnostic details to your Inbox.`, 'info');
+      } else if (ev.id === 'EVT-05') {
+        ev.status = 'BRANCHED';
+        recalculateScores();
+        const b = ws.branch_active;
+        const opener = b === 'Proactive Lead'
+          ? (appState.managerStyle === 'direct' ? CFG.syncOpenerProactive : CFG.syncOpenerCollab)
+          : (b === 'Reactive Challenge' ? CFG.syncOpenerReactive : CFG.syncOpenerPending);
+        appState.meetingMessages = [
+          { sender: CFG.vpFull, time: ev.clock, text: opener, isUser: false },
+          { sender: CFG.peerFull, time: ev.clock, text: CFG.syncPeerLine, isUser: false }
+        ];
+        logEvidence('MEETING_LIVE', `${CFG.syncTitle} opened (${b})`, `Branch: ${b}`, 'Lead', 0);
+        showToast('9:15 AM · Sync Live', `${CFG.syncNavLabel} is now live.`, 'info');
+      } else if (ev.id === 'EVT-06') {
+        appState.docs.push({ id: 'doc-3', name: CFG.doc3Name, size: CFG.doc3Size, read: false, canCite: true, citeText: CFG.doc3Cite, content: CFG.doc3Content });
+        appState.tasks.push({ id: 'task-3', title: `Cross-check ${CFG.doc3Name} against ${CFG.doc1Name}`, done: ws.key_doc_reviewed, unlockedAt: 60 });
+        if (!ws.lead_notified) {
+          ws.branch_active = 'Escalated';
+          if (!ws.risk_flags.includes('NO_LEAD_REPLY_60M')) ws.risk_flags.push('NO_LEAD_REPLY_60M');
+          appState.emails.unshift({
+            id: 'mail-esc', from: 'Managing Director (Escalation)', role: 'Executive', time: ev.clock,
+            subject: `Escalation: no confirmation yet on ${CFG.breachId}`,
+            body: `${CFG.vpName} has not received your confirmation since 8:30 AM. Join ${CFG.syncNavLabel} and submit your decision immediately.`,
+            read: false, replied: false, replyText: '', replySignals: [], urgent: true
+          });
+        }
+        logEvidence('DOC_DISPUTE', `Added ${CFG.doc3Name} to Tasks & Files`, 'Rule: T+60m discrepancy check', 'Analyze', 0);
+        showToast('9:30 AM · New Document', `${CFG.doc3Name} added to Tasks & Files.`, 'warn');
+      } else if (ev.id === 'EVT-07') {
+        logEvidence('WRAP_UP', 'Finalized Proof Passport and SHA-256 ledger', 'Rule: T+90m wrap-up', 'System', 0);
+        showToast('10:00 AM · Workday Complete', 'Your Proof Passport is ready.', 'success');
+      }
+    }
+
+    function navigate(route) { appState.activeRoute = route; renderAll(); }
+
+    function openEmail(id) {
+      appState.selectedEmailId = id;
+      const m = appState.emails.find(x => x.id === id);
+      if (m && !m.read) {
+        m.read = true;
+        if (id === 'mail-1' && !appState.workState.email_read) {
+          appState.workState.email_read = true;
+          appState.workState.ledger_unlocked = true;
+          logEvidence('EMAIL_OPENED', `Opened kickoff brief from ${CFG.vpName}`, 'Rule: email_read = true unlocks ledger', 'Communication', 10);
+          const e2 = appState.timeline.find(e => e.id === 'EVT-02' && e.status === 'PENDING');
+          if (e2) fireEvent(e2);
+        } else {
+          logEvidence('EMAIL_OPENED', `Read email: ${m.subject.slice(0, 42)}`, 'Inbox read receipt', 'Communication', 5);
+        }
+        recalculateScores();
+      }
+      renderAll();
+    }
+
+    function sendEmailReply(id) {
+      const m = appState.emails.find(x => x.id === id);
+      const input = document.getElementById('email-reply-textarea');
+      if (!m || !input) return;
+      const text = input.value.trim();
+      if (!text) { showToast('Empty Reply', 'Write a brief response or select a draft.', 'warn'); return; }
+      m.replied = true; m.replyText = text;
+      const lower = text.toLowerCase();
+      const sigs = [];
+      if (lower.includes('got it') || lower.includes('on it') || lower.includes('confirm') || lower.includes('ownership')) sigs.push('Ownership');
+      if (lower.includes('2:00') || lower.includes('10:00') || lower.includes('sync') || lower.includes('review') || lower.includes('bridge')) sigs.push('Deadline');
+      if (lower.includes(CFG.breachId.toLowerCase()) || lower.includes('audit') || lower.includes('clause') || lower.includes('sla') || lower.includes('mfn')) sigs.push('Audit Scope');
+      if (!sigs.length) sigs.push('Acknowledged');
+      m.replySignals = sigs;
+      if (id === 'mail-1' || id === 'mail-esc') {
+        appState.workState.lead_notified = true;
+        const t1 = appState.tasks.find(t => t.id === 'task-1');
+        if (t1) t1.done = true;
+      }
+      logEvidence('EMAIL_SENT', `Replied to ${m.from}`, `Signals: ${sigs.join(', ')}`, 'Communication', sigs.includes('Audit Scope') ? 25 : 15);
+      recalculateScores();
+      showToast('Reply Logged', `Captured signals: ${sigs.join(' · ')}`, 'success');
+      renderAll();
+    }
+
+    function inspectPredecessor() {
+      const ws = appState.workState;
+      if (!ws.root_cause_found) {
+        ws.root_cause_found = true;
+        const t2 = appState.tasks.find(t => t.id === 'task-2');
+        if (t2) t2.done = true;
+        logEvidence('ROOT_CAUSE_AUDIT', `Audited ${CFG.breachId} and verified root cause`, 'Rule: root_cause_found = true', 'Analyze', 35);
+        recalculateScores();
+        showToast('Root Cause Verified', `${CFG.breachId} diagnostic logged in Work State.`, 'success');
+        renderAll();
+      } else {
+        showToast('Already Audited', `${CFG.breachId} is already verified.`, 'info');
+      }
+    }
+
+    function submitForecast() {
+      const ws = appState.workState;
+      const strat = document.getElementById('mitigation-select').value;
+      const val = parseFloat(document.getElementById('forecast-delay-input').value);
+      const note = document.getElementById('forecast-rationale').value.trim();
+      if (!strat) { showToast('Decision Required', 'Select a recommendation first.', 'warn'); return; }
+      if (isNaN(val) || val < 0) { showToast('Invalid Number', 'Enter a valid figure.', 'warn'); return; }
+      ws.plan_submitted = true;
+      ws.selected_strategy = strat;
+      ws.declared_metric = val;
+      if (!ws.root_cause_found) {
+        ws.submitted_without_audit = true;
+        if (!ws.risk_flags.includes('SUBMITTED_WITHOUT_AUDIT')) ws.risk_flags.push('SUBMITTED_WITHOUT_AUDIT');
+      }
+      if (strat === 'optimal') {
+        logEvidence('PLAN_SUBMITTED', `Submitted verified plan (${val} ${CFG.metricUnit})${note ? ' with brief' : ''}`, ws.root_cause_found ? 'Rule: optimal strategy + verified audit' : 'Rule: good strategy, missing audit', 'Execute', ws.root_cause_found ? 40 : 20);
+        showToast('Decision Submitted', ws.root_cause_found ? 'Evidence-backed recommendation logged.' : 'Submitted, though running the audit first improves your score.', ws.root_cause_found ? 'success' : 'warn');
+      } else if (strat === 'bad_risk') {
+        if (!ws.risk_flags.includes('HIGH_RISK_DECISION')) ws.risk_flags.push('HIGH_RISK_DECISION');
+        logEvidence('PLAN_SUBMITTED', 'Submitted high-risk unverified decision', 'Flag: reactive challenge triggered', 'Risk Control', -20);
+        showToast('Risk Flagged', 'This choice creates high operational or financial exposure.', 'danger');
+      } else if (strat === 'bad_concede') {
+        if (!ws.risk_flags.includes('UNVERIFIED_CONCESSION')) ws.risk_flags.push('UNVERIFIED_CONCESSION');
+        logEvidence('PLAN_SUBMITTED', 'Conceded without verifying source records', 'Flag: ignored contractual/data check', 'Risk Control', -15);
+        showToast('Diligence Flagged', 'Check the underlying agreement before conceding.', 'warn');
+      } else {
+        logEvidence('PLAN_SUBMITTED', 'Deferred decision past deadline', 'Rule: missed 2:00 PM deadline', 'Execute', 5);
+        showToast('Decision Logged', 'Deferring misses the executive deadline.', 'warn');
+      }
+      recalculateScores();
+      renderAll();
+    }
+
+    function openDocument(id) {
+      appState.selectedDocId = id;
+      const d = appState.docs.find(x => x.id === id);
+      if (d && !d.read) {
+        d.read = true;
+        if (id === 'doc-1' || id === 'doc-3') {
+          appState.workState.key_doc_reviewed = true;
+          const t3 = appState.tasks.find(t => t.id === 'task-3');
+          if (t3) t3.done = true;
+          logEvidence('DOC_REVIEWED', `Reviewed ${d.name}`, 'Rule: key_doc_reviewed = true', 'Analyze', 25);
+          showToast('Document Verified', `${d.name} logged in your evidence chain.`, 'success');
+        } else {
+          logEvidence('DOC_OPENED', `Opened ${d.name}`, 'Workspace file tracking', 'Execute', 10);
+        }
+        recalculateScores();
+      }
+      renderAll();
+    }
+
+    function citeDocumentInPlan(id) {
+      const d = appState.docs.find(x => x.id === id);
+      if (!d || !d.citeText) return;
+      const ta = document.getElementById('forecast-rationale');
+      if (ta) ta.value = ta.value ? `${ta.value} ${d.citeText}` : d.citeText;
+      navigate('schedule');
+      showToast('Evidence Cited', 'Added verified clause to your Executive Justification.', 'success');
+    }
+
+    function sendMeetingMessage(customText = null) {
+      const input = document.getElementById('meeting-input');
+      const text = (customText !== null ? customText : (input ? input.value : '')).trim();
+      if (!text) return;
+      if (input && customText === null) input.value = '';
+      appState.workState.meeting_attended = true;
+      appState.meetingMessages.push({ sender: 'You', time: formatClock(appState.simMinutes), text, isUser: true });
+      const lower = text.toLowerCase();
+      const strong = CFG.syncStrongKeywords.some(k => lower.includes(k));
+      appState.workState.meeting_defended = true;
+      appState.meetingMessages.push({ sender: CFG.vpFull, time: formatClock(appState.simMinutes), text: strong ? CFG.syncReplyGood : CFG.syncReplyWeak, isUser: false });
+      logEvidence('SYNC_DEFENSE', `Presented recommendation in ${CFG.syncNavLabel}`, strong ? 'Rule: cited verified root cause and terms' : 'Rule: general response without specifics', 'Lead', strong ? 30 : 12);
+      recalculateScores();
+      showToast('Sync Response Logged', strong ? 'Leadership aligned with your analysis.' : 'Leadership asked for tighter evidence.', strong ? 'success' : 'warn');
+      renderAll();
+    }
+
+    function runFullDemoSession() {
+      initState('passport');
+      openEmail('mail-1');
+      const m1 = appState.emails.find(m => m.id === 'mail-1');
+      if (m1) {
+        m1.replied = true; m1.replyText = CFG.proactiveReply; m1.replySignals = ['Ownership', 'Deadline', 'Audit Scope'];
+        appState.workState.lead_notified = true;
+        const t1 = appState.tasks.find(t => t.id === 'task-1');
+        if (t1) t1.done = true;
+        logEvidence('EMAIL_SENT', `Replied proactively to ${m1.from}`, 'Signals: Ownership, Deadline, Audit Scope', 'Communication', 25);
+      }
+      for (const ev of appState.timeline) {
+        if (ev.status === 'PENDING' && ev.id !== 'EVT-07') { appState.simMinutes = ev.atMin; fireEvent(ev); }
+      }
+      inspectPredecessor();
+      openDocument('doc-1');
+      appState.workState.plan_submitted = true;
+      appState.workState.selected_strategy = 'optimal';
+      appState.workState.declared_metric = CFG.metricDefault;
+      logEvidence('PLAN_SUBMITTED', `Submitted verified plan (${CFG.metricDefault} ${CFG.metricUnit})`, 'Rule: optimal strategy + verified audit', 'Execute', 40);
+      sendMeetingMessage(CFG.syncStrongText);
+      const e7 = appState.timeline.find(e => e.id === 'EVT-07' && e.status === 'PENDING');
+      if (e7) { appState.simMinutes = 90; fireEvent(e7); }
+      recalculateScores();
+      appState.activeRoute = 'passport';
+      renderAll();
+      showToast('Full Demo Complete', 'Generated verified Proof Passport and SHA-256 record.', 'success');
+    }
+
+    function renderAll() {
+      const ws = appState.workState;
+      const overall = getOverallScore();
+      const level = getCurrentLevel(overall);
+      const firedCount = appState.timeline.filter(e => e.status !== 'PENDING').length;
+
+      document.getElementById('sim-clock').textContent = `${formatClock(appState.simMinutes)} (T+${appState.simMinutes}m)`;
+      document.getElementById('sim-branch-badge').textContent = ws.branch_active;
+      document.getElementById('workday-banner').classList.toggle('hidden', !['inbox', 'schedule', 'docs', 'meeting'].includes(appState.activeRoute));
+      document.getElementById('kpi-evidence-count').textContent = String(appState.evidenceChain.length);
+      document.getElementById('kpi-score-live').textContent = `${overall}%`;
+
+      ['inbox', 'schedule', 'docs', 'meeting', 'engine', 'passport'].forEach(r => {
+        document.getElementById(`route-${r}`).classList.toggle('hidden', appState.activeRoute !== r);
+        const rb = document.getElementById(`rail-${r}`);
+        if (rb) {
+          rb.className = appState.activeRoute === r
+            ? 'rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold border transition nav-item-active'
+            : 'rail-btn w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-[#52525B] hover:text-[#161618] hover:bg-[#F3F2EE] border border-transparent transition';
+        }
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        btn.className = btn.dataset.route === appState.activeRoute
+          ? 'mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap bg-accent text-white'
+          : 'mobile-nav-btn px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap text-[#52525B] bg-[#F3F2EE]';
+      });
+
+      const unread = appState.emails.filter(m => !m.read).length;
+      const bm = document.getElementById('badge-unread-mail');
+      bm.textContent = String(unread); bm.classList.toggle('hidden', unread === 0);
+      document.getElementById('badge-schedule-alert').classList.toggle('hidden', !appState.timeline.find(e => e.id === 'EVT-03' && e.status !== 'PENDING') || ws.root_cause_found);
+      document.getElementById('badge-docs-count').textContent = String(appState.docs.length);
+      document.getElementById('badge-meeting-live').classList.toggle('hidden', appState.meetingMessages.length === 0);
+      document.getElementById('rail-events-pill').textContent = `${firedCount}/${appState.timeline.length}`;
+      document.getElementById('rail-score-pill').textContent = `${overall}%`;
+
+      const ms = [
+        { label: `Reply to ${CFG.vpName.split(' ')[0]}`, done: ws.lead_notified, route: 'inbox' },
+        { label: `Audit ${CFG.breachId}`, done: ws.root_cause_found, route: 'schedule' },
+        { label: 'Review Key File', done: ws.key_doc_reviewed, route: 'docs' },
+        { label: `Defend in Sync`, done: ws.meeting_defended, route: 'meeting' },
+        { label: 'Submit Decision', done: ws.plan_submitted, route: 'schedule' }
+      ];
+      document.getElementById('rail-progress-count').textContent = `${ms.filter(x => x.done).length} / 5`;
+      const cl = document.getElementById('rail-checklist');
+      cl.innerHTML = ms.map(m => `
+        <button type="button" data-ms-route="${m.route}" class="ms-row w-full flex items-center gap-2 px-1 py-0.5 rounded hover:bg-[#F3F2EE] text-left transition">
+          <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${m.done ? 'bg-accent text-white' : 'border border-[#D4D3CE] text-transparent'}">✓</span>
+          <span class="${m.done ? 'text-[#71717A] line-through' : 'text-[#161618] font-medium'} truncate">${escapeHtml(m.label)}</span>
+        </button>
+      `).join('');
+      cl.querySelectorAll('.ms-row').forEach(b => b.addEventListener('click', () => navigate(b.dataset.msRoute)));
+      document.getElementById('next-step-hint-text').textContent = getNextStepHint();
+
+      renderInbox(); renderSchedule(); renderDocs(); renderMeeting(); renderEngine(); renderPassport(overall, level);
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    }
+
+    function renderInbox() {
+      document.getElementById('inbox-count-label').textContent = `${appState.emails.length} ${appState.emails.length === 1 ? 'thread' : 'threads'}`;
+      const list = document.getElementById('email-list');
+      list.innerHTML = appState.emails.map(m => {
+        const active = m.id === appState.selectedEmailId;
+        return `
+          <button type="button" data-email-id="${m.id}" class="email-row w-full text-left px-4 py-3.5 transition ${active ? 'bg-accent-tint border-l-2 border-l-[#161618]' : 'hover:bg-[#F9F8F6]'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs ${m.read ? 'font-medium text-[#52525B]' : 'font-bold text-[#161618]'} truncate">${escapeHtml(m.from)}</span>
+              <span class="text-[11px] text-[#71717A] tabular shrink-0">${m.time}</span>
+            </div>
+            <div class="text-xs ${m.read ? 'text-[#52525B]' : 'font-semibold text-[#161618]'} truncate mt-1">${escapeHtml(m.subject)}</div>
+            <div class="flex items-center gap-1.5 mt-2">
+              ${m.urgent ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FEF2F2] text-[#991B1B]">Priority</span>' : ''}
+              ${m.replied ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#F0FDF4] text-[#166534]">Replied</span>' : '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F3F2EE] text-[#52525B]">Needs reply</span>'}
+            </div>
+          </button>`;
+      }).join('');
+      list.querySelectorAll('.email-row').forEach(b => b.addEventListener('click', () => openEmail(b.dataset.emailId)));
+
+      const mail = appState.emails.find(m => m.id === appState.selectedEmailId) || appState.emails[0];
+      if (!mail) return;
+      document.getElementById('email-detail').innerHTML = `
+        <div class="space-y-4">
+          <div class="border-b border-[#E5E4DF] pb-3.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-semibold text-accent">${escapeHtml(mail.role)}</span>
+              <span class="text-[#71717A] tabular">${mail.time}</span>
+            </div>
+            <h3 class="text-base font-bold text-[#161618] mt-1">${escapeHtml(mail.subject)}</h3>
+            <p class="text-xs text-[#71717A] mt-0.5">From: ${escapeHtml(mail.from)}</p>
+          </div>
+          <div class="text-sm text-[#27272A] whitespace-pre-line leading-relaxed">${escapeHtml(mail.body)}</div>
+          ${mail.replied ? `
+            <div class="rounded-lg bg-[#F0FDF4] border border-emerald-200 p-3.5 text-xs text-[#161618] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-[#166534]">Your reply sent</span>
+                <div class="flex flex-wrap gap-1">${(mail.replySignals || []).map(s => `<span class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-[10px] font-semibold text-[#166534]">${escapeHtml(s)} ✓</span>`).join('')}</div>
+              </div>
+              <div class="text-[#27272A]">${escapeHtml(mail.replyText)}</div>
+            </div>` : ''}
+        </div>
+        <div class="mt-6 pt-4 border-t border-[#E5E4DF] space-y-2.5">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="quick-reply-proactive" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[#F3F2EE] hover:bg-[#E5E4DF] text-[#161618] transition">Draft: Confirm ownership &amp; audit ${escapeHtml(CFG.breachId)}</button>
+            <button type="button" id="quick-reply-basic" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[#F3F2EE] hover:bg-[#E5E4DF] text-[#52525B] transition">Draft: Brief acknowledgment</button>
+          </div>
+          <textarea id="email-reply-textarea" rows="3" placeholder="Write your reply..." class="w-full rounded-lg border border-[#D4D3CE] px-3 py-2 text-xs sm:text-sm focus:outline-none"></textarea>
+          <div class="flex justify-end"><button type="button" id="btn-send-email-reply" class="btn-primary px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">Send Reply</button></div>
+        </div>`;
+      document.getElementById('quick-reply-proactive').addEventListener('click', () => { document.getElementById('email-reply-textarea').value = CFG.proactiveReply; });
+      document.getElementById('quick-reply-basic').addEventListener('click', () => { document.getElementById('email-reply-textarea').value = CFG.basicReply; });
+      document.getElementById('btn-send-email-reply').addEventListener('click', () => sendEmailReply(mail.id));
+    }
+
+    function renderSchedule() {
+      const ws = appState.workState;
+      const lb = document.getElementById('schedule-file-lock');
+      lb.textContent = ws.ledger_unlocked ? `${CFG.doc2Name} · Live` : 'Open lead email to unlock latest export';
+      lb.className = ws.ledger_unlocked
+        ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-accent-tint text-accent border border-accent-soft'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded bg-[#FFF7ED] text-[#9A3412] border border-orange-200';
+
+      document.querySelectorAll('.batch-filter-btn').forEach(b => {
+        b.className = b.dataset.filter === appState.batchFilter
+          ? 'batch-filter-btn px-2.5 py-1 rounded font-semibold bg-white text-[#161618] shadow-sm'
+          : 'batch-filter-btn px-2.5 py-1 rounded font-medium text-[#52525B]';
+      });
+
+      const vis = appState.batchFilter === 'breach' ? CFG.rows.filter(r => r.breach) : CFG.rows;
+      const tbody = document.getElementById('schedule-table-body');
+      tbody.innerHTML = vis.map(r => `
+        <tr data-row-id="${r.id}" class="kpi-row cursor-pointer transition ${r.breach ? 'bg-[#FEF2F2]/40 hover:bg-[#FEF2F2]/70' : 'hover:bg-[#F9F8F6]'}">
+          <td class="py-2.5 px-3.5 font-semibold text-[#161618]">${escapeHtml(r.id)}</td>
+          <td class="py-2.5 px-3.5 text-[#27272A]">${escapeHtml(r.c2)}</td>
+          <td class="py-2.5 px-3.5 text-[#52525B]">${escapeHtml(r.c3)}</td>
+          <td class="py-2.5 px-3.5 text-right text-[#52525B]">${escapeHtml(r.c4)}</td>
+          <td class="py-2.5 px-3.5 text-right font-semibold text-[#161618]">${escapeHtml(r.c5)}</td>
+          <td class="py-2.5 px-3.5 text-right font-semibold ${r.breach ? 'text-[#991B1B]' : 'text-[#52525B]'}">${escapeHtml(r.c6)}</td>
+          <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded text-[11px] ${r.breach ? 'text-[#991B1B] bg-[#FEF2F2] font-semibold' : 'text-[#52525B] bg-[#F3F2EE]'}">${escapeHtml(r.status)}</span></td>
+        </tr>`).join('');
+      tbody.querySelectorAll('.kpi-row').forEach(tr => tr.addEventListener('click', () => {
+        if (tr.dataset.rowId === CFG.breachId) inspectPredecessor();
+        else showToast(`Item ${tr.dataset.rowId}`, 'Verified nominal. No anomaly detected on this row.', 'info');
+      }));
+
+      const rc = document.getElementById('root-cause-panel');
+      if (ws.root_cause_found) {
+        rc.classList.remove('hidden');
+        document.getElementById('sla-calc-pill').textContent = CFG.rootCausePill;
+        document.getElementById('root-cause-text').textContent = CFG.rootCauseText;
+      } else { rc.classList.add('hidden'); }
+
+      const pill = document.getElementById('forecast-status-pill');
+      pill.textContent = ws.plan_submitted ? 'Submitted' : 'Draft';
+      pill.className = ws.plan_submitted
+        ? 'text-[11px] font-semibold px-2.5 py-1 rounded bg-[#F0FDF4] text-[#166534] border border-emerald-200'
+        : 'text-[11px] font-semibold px-2.5 py-1 rounded bg-[#F3F2EE] text-[#52525B]';
+    }
+
+    function renderDocs() {
+      document.getElementById('tasks-list').innerHTML = appState.tasks.map(t => `
+        <div class="p-3 rounded-lg border ${t.done ? 'bg-[#F0FDF4]/60 border-emerald-200' : 'bg-[#F9F8F6] border-[#E5E4DF]'} flex items-start gap-2.5 text-xs">
+          <span class="mt-0.5 w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${t.done ? 'bg-accent text-white' : 'border border-[#D4D3CE] text-transparent'}">✓</span>
+          <div><div class="${t.done ? 'line-through text-[#71717A]' : 'font-medium text-[#161618]'} leading-snug">${escapeHtml(t.title)}</div><div class="text-[11px] text-[#71717A] mt-0.5 tabular">T+${t.unlockedAt}m</div></div>
+        </div>`).join('');
+
+      const dl = document.getElementById('docs-list');
+      dl.innerHTML = appState.docs.map(d => `
+        <button type="button" data-doc-id="${d.id}" class="doc-row w-full text-left p-3 rounded-lg border transition flex items-center justify-between gap-2 text-xs ${appState.selectedDocId === d.id ? 'bg-accent-tint border-accent-soft text-[#161618]' : 'bg-white border-[#E5E4DF] hover:bg-[#F9F8F6] text-[#161618]'}">
+          <div class="truncate"><div class="font-semibold truncate">${escapeHtml(d.name)}</div><div class="text-[11px] text-[#71717A] mt-0.5">${d.size}</div></div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${d.read ? 'bg-accent text-white' : 'bg-[#F3F2EE] text-[#52525B]'}">${d.read ? 'Reviewed' : 'Open'}</span>
+        </button>`).join('');
+      dl.querySelectorAll('.doc-row').forEach(b => b.addEventListener('click', () => openDocument(b.dataset.docId)));
+
+      const sel = appState.docs.find(d => d.id === appState.selectedDocId);
+      if (sel) {
+        document.getElementById('doc-viewer').innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E4DF] pb-3">
+              <span class="text-xs font-bold text-[#161618]">${escapeHtml(sel.name)}</span>
+              <span class="text-[11px] font-semibold text-accent">Logged in evidence chain</span>
+            </div>
+            <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-[#27272A] leading-relaxed">${escapeHtml(sel.content)}</pre>
+          </div>
+          ${sel.canCite ? `<div class="pt-4 mt-4 border-t border-[#E5E4DF] flex justify-end"><button type="button" id="btn-cite-clause" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5"><i data-lucide="quote" class="w-3.5 h-3.5"></i><span>Cite Evidence in Decision</span></button></div>` : ''}`;
+        const cb = document.getElementById('btn-cite-clause');
+        if (cb) cb.addEventListener('click', () => citeDocumentInPlan(sel.id));
+      }
+    }
+
+    function renderMeeting() {
+      const feed = document.getElementById('meeting-chat-feed');
+      const qr = document.getElementById('meeting-quick-replies');
+      if (!appState.meetingMessages.length) {
+        feed.innerHTML = `<div class="rounded-lg border border-dashed border-[#D4D3CE] bg-[#F9F8F6] p-10 text-center space-y-2"><div class="text-sm font-bold text-[#161618]">${escapeHtml(CFG.syncTitle)} opens at T+45m</div><p class="text-xs text-[#71717A]">Click "Next Event" in the top bar to advance the workday until stakeholders join.</p></div>`;
+        qr.innerHTML = ''; return;
+      }
+      feed.innerHTML = appState.meetingMessages.map(m => `
+        <div class="flex ${m.isUser ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[82%] rounded-xl px-4 py-3 text-xs sm:text-sm ${m.isUser ? 'bg-accent text-white' : 'bg-[#F3F2EE] text-[#161618]'}">
+            <div class="flex items-center justify-between gap-4 mb-1 text-[11px] ${m.isUser ? 'opacity-80' : 'text-[#71717A]'}"><span class="font-semibold">${escapeHtml(m.sender)}</span><span class="tabular">${m.time}</span></div>
+            <p class="leading-relaxed">${escapeHtml(m.text)}</p>
+          </div>
+        </div>`).join('');
+      qr.innerHTML = `
+        <button type="button" id="meet-reply-strong" class="px-3 py-1.5 rounded-md text-xs font-medium bg-accent-tint text-accent border border-accent-soft transition">${escapeHtml(CFG.syncStrongLabel)}</button>
+        <button type="button" id="meet-reply-weak" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[#F3F2EE] hover:bg-[#E5E4DF] text-[#52525B] transition">General update (ask for more time)</button>`;
+      document.getElementById('meet-reply-strong').addEventListener('click', () => sendMeetingMessage(CFG.syncStrongText));
+      document.getElementById('meet-reply-weak').addEventListener('click', () => sendMeetingMessage('We are still reviewing the numbers and will follow up next week.'));
+    }
+
+    function renderEngine() {
+      document.getElementById('engine-workstate-json').textContent = JSON.stringify(appState.workState, null, 2);
+      document.getElementById('engine-timeline-list').innerHTML = appState.timeline.map(ev => {
+        const cls = ev.status === 'FIRED' ? 'bg-[#F0FDF4] text-[#166534] border-emerald-200' : ev.status === 'BRANCHED' ? 'bg-[#FFF7ED] text-[#9A3412] border-orange-200' : 'bg-[#F3F2EE] text-[#71717A] border-[#E5E4DF]';
+        return `<div class="p-3 rounded-lg border border-[#E5E4DF] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"><div class="space-y-0.5"><div class="flex flex-wrap items-center gap-2"><span class="font-mono-tech font-semibold text-[#161618]">T+${ev.atMin}m</span><span class="font-mono-tech text-[10px] px-1.5 py-0.5 rounded bg-[#161618] text-zinc-100">${ev.type}</span><span class="font-semibold text-[#161618]">${escapeHtml(ev.title)}</span></div><div class="font-mono-tech text-[11px] text-[#71717A]">if (${escapeHtml(ev.condition)})</div></div><span class="text-[10px] font-semibold px-2 py-0.5 rounded border shrink-0 self-start sm:self-center ${cls}">${ev.status}</span></div>`;
+      }).join('');
+      document.getElementById('engine-log-count').textContent = `${appState.evidenceChain.length} entries`;
+      document.getElementById('engine-evidence-table').innerHTML = [...appState.evidenceChain].reverse().map(r => `
+        <tr class="hover:bg-[#F9F8F6]"><td class="py-2.5 px-3.5 text-[#71717A] tabular whitespace-nowrap">${r.time}</td><td class="py-2.5 px-3.5"><div class="font-semibold text-[#161618]">${escapeHtml(r.event)}</div><div class="text-[#52525B]">${escapeHtml(r.action)}</div></td><td class="py-2.5 px-3.5 font-mono-tech text-[11px] text-[#52525B]">${escapeHtml(r.rule)}</td><td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded bg-[#F3F2EE] text-[#161618] font-medium">${escapeHtml(r.competency)}</span></td><td class="py-2.5 px-3.5 text-right font-semibold tabular ${r.delta > 0 ? 'text-[#166534]' : r.delta < 0 ? 'text-[#991B1B]' : 'text-[#A1A1AA]'}">${r.delta > 0 ? '+' + r.delta : r.delta}</td></tr>`).join('');
+    }
+
+    function renderPassport(overall, level) {
+      const s = appState.scores;
+      const paces = { 'Normal': 'Steady Pace', 'High Pressure': 'Busy Day', 'Crisis': 'Crunch Time' };
+      document.getElementById('passport-pressure-tag').textContent = paces[appState.pressureProfile] || appState.pressureProfile;
+      document.getElementById('passport-overall-score').textContent = `${overall}%`;
+      document.getElementById('passport-level-badge').textContent = `Level ${level.num}: ${level.name}`;
+      document.getElementById('pillar-analyze').textContent = `${s.analyze}%`;
+      document.getElementById('pillar-execute').textContent = `${s.execute}%`;
+      document.getElementById('pillar-lead').textContent = `${s.lead}%`;
+      document.getElementById('proof-ledger-hash').textContent = `sha256:${appState.ledgerHash}`;
+      document.getElementById('proof-credits-count').textContent = `${appState.proofCredits} credits`;
+
+      document.getElementById('levels-strip').innerHTML = LEVELS.map(l => {
+        const ach = overall >= l.min && (overall > 0 || l.num === 1);
+        const cur = l.num === level.num;
+        return `<div class="p-2 rounded-lg text-center border text-xs ${cur ? 'bg-accent text-white border-transparent font-bold' : ach ? 'bg-accent-tint text-accent border-accent-soft font-semibold' : 'bg-[#F9F8F6] text-[#A1A1AA] border-[#E5E4DF]'}"><div class="tabular">L${l.num}</div><div class="truncate text-[11px]">${l.name}</div></div>`;
+      }).join('');
+
+      document.getElementById('blind-mode-label').textContent = `Blind Shortlist: ${appState.blindMode ? 'ON' : 'OFF'}`;
+      const fins = [
+        { id: 'live', blindName: 'Finalist #1 (Live Session)', realName: 'You (Live Session)', branch: appState.workState.branch_active, rootCause: appState.workState.root_cause_found ? 'Verified' : 'Missed', score: overall, isLive: true },
+        ...CFG.finalists.map(f => ({ ...f, isLive: false }))
+      ];
+      const tb = document.getElementById('finalists-table-body');
+      tb.innerHTML = fins.map(f => {
+        const unl = f.isLive || !appState.blindMode || appState.unlockedFinalists[f.id];
+        return `<tr class="${f.isLive ? 'bg-accent-tint' : 'hover:bg-[#F9F8F6]'}"><td class="py-2.5 px-3.5 font-semibold text-[#161618]">${escapeHtml(unl ? f.realName : f.blindName)}</td><td class="py-2.5 px-3.5 text-xs text-[#52525B]">${escapeHtml(f.branch)}</td><td class="py-2.5 px-3.5 text-right text-xs font-semibold ${f.rootCause === 'Verified' ? 'text-[#166534]' : 'text-[#9A3412]'}">${f.rootCause}</td><td class="py-2.5 px-3.5 text-right font-bold text-[#161618]">${f.score}%</td><td class="py-2.5 px-3.5 text-right no-print">${f.isLive ? '<span class="text-xs font-semibold text-accent">Active</span>' : (appState.unlockedFinalists[f.id] ? '<span class="text-xs font-semibold text-[#166534]">Unlocked ✓</span>' : `<button type="button" data-unlock-id="${f.id}" class="btn-unlock-finalist px-2.5 py-1 rounded text-xs font-semibold bg-[#161618] hover:bg-zinc-800 text-white transition">Unlock (1 Credit)</button>`)}</td></tr>`;
+      }).join('');
+      tb.querySelectorAll('.btn-unlock-finalist').forEach(b => b.addEventListener('click', () => {
+        if (appState.proofCredits <= 0) { showToast('Out of Credits', 'Top up Discovery Pack.', 'warn'); return; }
+        appState.proofCredits -= 1; appState.unlockedFinalists[b.dataset.unlockId] = true;
+        showToast('Finalist Unlocked', '1 Discovery Credit used.', 'success'); renderAll();
+      }));
+
+      if (appState.activeRoute === 'passport') renderRadar();
+    }
+
+    function renderRadar() {
+      const ctx = document.getElementById('competency-radar-chart');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const s = appState.scores;
+      const vals = [s.analyze, s.execute, s.lead, s.riskControl, s.communication];
+      if (radarChart) { radarChart.data.datasets[0].data = vals; radarChart.update(); return; }
+      radarChart = new Chart(ctx, {
+        type: 'radar',
+        data: {
+          labels: ['Analyze', 'Execute', 'Lead', 'Risk Control', 'Communication'],
+          datasets: [{ label: 'Verified (%)', data: vals, fill: true, backgroundColor: CFG.accentRgba, borderColor: CFG.accent, pointBackgroundColor: CFG.accent, pointBorderColor: '#FFFFFF', borderWidth: 2 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, font: { size: 10 } }, pointLabels: { font: { size: 11, weight: '600' }, color: '#52525B' } } }, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function bindControls() {
+      document.querySelectorAll('.rail-btn, .mobile-nav-btn').forEach(b => b.addEventListener('click', () => navigate(b.dataset.route)));
+      document.querySelectorAll('.batch-filter-btn').forEach(b => b.addEventListener('click', () => { appState.batchFilter = b.dataset.filter; renderSchedule(); }));
+      document.getElementById('btn-next-event').addEventListener('click', triggerNextEvent);
+      document.getElementById('btn-reset-sim').addEventListener('click', () => { initState('inbox'); showToast('Reset', 'Workday reset to 8:30 AM.', 'info'); });
+      document.getElementById('btn-demo-complete').addEventListener('click', runFullDemoSession);
+      document.getElementById('btn-toggle-play').addEventListener('click', () => {
+        appState.playing = !appState.playing;
+        const lbl = document.getElementById('play-label');
+        if (appState.playing) {
+          lbl.textContent = 'Pause';
+          if (timerInterval) clearInterval(timerInterval);
+          timerInterval = setInterval(() => {
+            if (!appState.timeline.some(e => e.status === 'PENDING')) {
+              appState.playing = false; lbl.textContent = 'Auto (15s)'; clearInterval(timerInterval); timerInterval = null; return;
+            }
+            triggerNextEvent();
+          }, 15000);
+          showToast('Calm Auto-Advance On', 'One new event every 15 seconds so you have time to read.', 'info');
+        } else {
+          lbl.textContent = 'Auto (15s)';
+          if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        }
+      });
+      document.getElementById('pressure-select').addEventListener('change', (e) => {
+        appState.pressureProfile = e.target.value;
+        logEvidence('PACE_CHANGED', `Pace set to ${e.target.options[e.target.selectedIndex].text}`, 'Independent from 6-level scale', 'System', 0);
+        renderAll();
+      });
+      document.getElementById('manager-style-select').addEventListener('change', (e) => {
+        appState.managerStyle = e.target.value;
+        showToast('Persona Updated', `Manager style: ${e.target.options[e.target.selectedIndex].text}.`, 'info');
+      });
+      document.getElementById('btn-inspect-predecessor').addEventListener('click', inspectPredecessor);
+      document.getElementById('btn-submit-forecast').addEventListener('click', submitForecast);
+      document.getElementById('btn-send-meeting').addEventListener('click', () => sendMeetingMessage(null));
+      document.getElementById('meeting-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMeetingMessage(null); });
+      document.getElementById('btn-toggle-blind').addEventListener('click', () => { appState.blindMode = !appState.blindMode; renderAll(); });
+      document.getElementById('btn-print-passport').addEventListener('click', () => window.print());
+      document.getElementById('btn-copy-hash').addEventListener('click', () => {
+        const text = `sha256:${appState.ledgerHash}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('Hash Copied', 'SHA-256 hash copied.', 'success')).catch(() => fallbackCopy(text));
+        } else { fallbackCopy(text); }
+      });
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Hash Copied', 'SHA-256 hash copied.', 'success'); } catch (_) { showToast('Copy Manually', text, 'info'); }
+      ta.remove();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { bindControls(); initState('inbox'); });
+  </script>
+</body>
+</html>
